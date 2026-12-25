@@ -64,6 +64,7 @@ public:
     void Disconnect();
     void Bind();
     void Unbind();
+    void BindStandbyDevice();
     void AskUserUpdate(const Core::Update::ReleaseInfo &releaseInfo);
 
 Q_SIGNALS:
@@ -154,8 +155,8 @@ private:
     void StartSceneFade(FadePhase phase);
     void LayoutBatteryRows();
     QRect BatteryRowRect() const;
-    void BindDevice();
-    void ShowDeviceSelector(std::vector<Core::Bluetooth::Device> devices);
+    void BindDevice(bool asStandby = false);
+    void ShowDeviceSelector(std::vector<Core::Bluetooth::Device> devices, bool asStandby);
     void SetHoldForOpenLid(bool hold);
     void ControlAutoHideTimer(bool start);
     void VersionUpdateAvailable(const Core::Update::ReleaseInfo &releaseInfo, bool silent);

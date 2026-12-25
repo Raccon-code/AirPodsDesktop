@@ -50,6 +50,7 @@ public:
     virtual void OnAutomaticEarDetectionChanged(bool enable) = 0;
     virtual void OnRssiMinChanged(int16_t rssiMin) = 0;
     virtual void OnDeviceAddressChanged(uint64_t address) = 0;
+    virtual void OnStandbyDeviceAddressChanged(uint64_t address) = 0;
     virtual void OnTrayIconBatteryChanged(TrayIconBatteryBehavior behavior) = 0;
     virtual void OnTrayQuickConnectEnabledChanged(bool enable) = 0;
     virtual void OnAudioAutoConnectEnabledChanged(bool enable) = 0;
@@ -81,6 +82,9 @@ void SetRepository(std::unique_ptr<Repository> repository);
     callback(uint32_t, loud_volume_level, {40}, Impl::Deprecated())                                \
     callback(uint64_t, device_address, {0},                                                        \
         Impl::OnApply(&OnApply_device_address),                                                    \
+        Impl::Sensitive{})                                                                         \
+    callback(uint64_t, standby_device_address, {0},                                                \
+        Impl::OnApply(&OnApply_standby_device_address),                                            \
         Impl::Sensitive{})                                                                         \
     callback(TrayIconBatteryBehavior, tray_icon_battery, {TrayIconBatteryBehavior::Disable},       \
         Impl::OnApply(&OnApply_tray_icon_battery))                                                 \
@@ -262,6 +266,7 @@ void OnApply_low_audio_latency(const Fields &newFields);
 void OnApply_automatic_ear_detection(const Fields &newFields);
 void OnApply_rssi_min(const Fields &newFields);
 void OnApply_device_address(const Fields &newFields);
+void OnApply_standby_device_address(const Fields &newFields);
 void OnApply_tray_icon_battery(const Fields &newFields);
 void OnApply_tray_quick_connect_enabled(const Fields &newFields);
 void OnApply_audio_auto_connect_enabled(const Fields &newFields);

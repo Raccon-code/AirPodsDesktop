@@ -127,6 +127,7 @@ SettingsWindow::SettingsWindow(
     // Neither is the dialog's default action; without this the first one would be drawn as the
     // accent-coloured default button.
     _ui.pbUnbind->setAutoDefault(false);
+    _ui.pbStandbyDevice->setAutoDefault(false);
     _ui.pbOpenLogsDirectory->setAutoDefault(false);
     for (auto *button : _ui.buttonBox->buttons()) {
         if (auto *pushButton = qobject_cast<QPushButton *>(button); pushButton != nullptr) {
@@ -296,6 +297,12 @@ SettingsWindow::SettingsWindow(
         }
     });
 
+    connect(_ui.pbStandbyDevice, &QPushButton::clicked, this, [this]() {
+        if (_trigger) {
+            On_pbStandbyDevice_clicked();
+        }
+    });
+
     connect(_ui.pbOpenLogsDirectory, &QPushButton::clicked, this, [this]() {
         if (_trigger) {
             On_pbOpenLogsDirectory_clicked();
@@ -450,11 +457,26 @@ void SettingsWindow::Update(const Fields &fields, bool trigger)
     _ui.rbDisplayBatteryOnTaskbarText->setChecked(batteryOnTaskbarText);
     _ui.rbDisplayBatteryOnTaskbarIcon->setChecked(batteryOnTaskbarIcon);
 
-    _ui.pbUnbind->setDisabled(fields.device_address == 0);
+    UpdateBoundDevices(fields);
 
     UpdateQuickConnectDevices(fields);
 
     _trigger = true;
+}
+
+void SettingsWindow::UpdateBoundDevices(const Fields &fields)
+{
+    const bool hasStandby = fields.standby_device_address != 0;
+
+    _ui.pbUnbind->setDisabled(fields.device_address == 0);
+    _ui.pbStandbyDevice->setDisabled(fields.device_address == 0 && !hasStandby);
+    _ui.pbStandbyDevice->setText(
+        hasStandby ? tr("Remove Standby AirPods") : tr("Add Second AirPods"));
+}
+
+void SettingsWindow::RefreshBoundDevices()
+{
+    UpdateBoundDevices(GetCurrent());
 }
 
 void SettingsWindow::UpdateQuickConnectDevices(const Fields &fields)
@@ -563,7 +585,19 @@ void SettingsWindow::On_cbTrayQuickConnectDevice_currentIndexChanged(int index)
 void SettingsWindow::On_pbUnbind_clicked()
 {
     _ui.pbUnbind->setDisabled(true);
-    ModifiableAccess()->device_address = 0;
+
+    auto settings = ModifiableAccess();
+    settings->device_address = settings->standby_device_address;
+    settings->standby_device_address = 0;
+}
+
+void SettingsWindow::On_pbStandbyDevice_clicked()
+{
+    if (GetCurrent().standby_device_address != 0) {
+        ModifiableAccess()->standby_device_address = 0;
+        return;
+    }
+    emit BindStandbyDeviceRequested();
 }
 
 void SettingsWindow::On_cbDisplayBatteryOnTrayIcon_toggled(TrayIconBatteryBehavior behavior)

@@ -388,7 +388,7 @@
               <item>
                <widget class="QLabel" name="lbDescDevice">
                 <property name="text">
-                 <string>Forget the bound AirPods so that another pair can be bound.</string>
+                 <string>Remember up to two pairs. The one connected to this PC is used automatically. Unbind removes the pair currently in use.</string>
                 </property>
                 <property name="wordWrap">
                  <bool>true</bool>
@@ -401,11 +401,25 @@
              </layout>
             </item>
             <item>
-             <widget class="QPushButton" name="pbUnbind">
-              <property name="text">
-               <string>Unbind AirPods</string>
+             <layout class="QVBoxLayout" name="deviceButtonsLayout">
+              <property name="spacing">
+               <number>8</number>
               </property>
-             </widget>
+              <item>
+               <widget class="QPushButton" name="pbUnbind">
+                <property name="text">
+                 <string>Unbind AirPods</string>
+                </property>
+               </widget>
+              </item>
+              <item>
+               <widget class="QPushButton" name="pbStandbyDevice">
+                <property name="text">
+                 <string>Add Second AirPods</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
             </item>
            </layout>
           </widget>

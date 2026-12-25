@@ -60,6 +60,12 @@ Enjoy it all.</source>
         <source>Please select your AirPods device below.</source>
         <translation>請在下方選擇您的 AirPods 裝置。</translation>
     </message>
+    <message>
+        <source>No other paired AirPods found.
+Pair the second one in Windows Bluetooth Settings first.</source>
+        <translation>找不到其他已配對的 AirPods。
+請先在 Windows 藍牙設定中配對第二副。</translation>
+    </message>
 </context>
 <context>
     <name>Gui::SettingsWindow</name>
@@ -388,8 +394,16 @@ You need to pair your AirPods in Windows Bluetooth Settings first.</source>
         <translation>按一下系統匣圖示時要連線的已配對藍牙音訊裝置。</translation>
     </message>
     <message>
-        <source>Forget the bound AirPods so that another pair can be bound.</source>
-        <translation>解除目前綁定的 AirPods，以便綁定另一副。</translation>
+        <source>Remember up to two pairs. The one connected to this PC is used automatically. Unbind removes the pair currently in use.</source>
+        <translation>最多可記住兩副，會自動使用目前連線到這台電腦的那副。「解除綁定」會移除目前使用中的那副。</translation>
+    </message>
+    <message>
+        <source>Add Second AirPods</source>
+        <translation>新增第二副 AirPods</translation>
+    </message>
+    <message>
+        <source>Remove Standby AirPods</source>
+        <translation>移除備用 AirPods</translation>
     </message>
     <message>
         <source>Diagnostics</source>

@@ -52,6 +52,7 @@ public:
     void OnAutomaticEarDetectionChanged(bool) override {}
     void OnRssiMinChanged(int16_t) override {}
     void OnDeviceAddressChanged(uint64_t) override {}
+    void OnStandbyDeviceAddressChanged(uint64_t) override {}
     void OnTrayIconBatteryChanged(Core::Settings::TrayIconBatteryBehavior) override {}
     void OnTrayQuickConnectEnabledChanged(bool enable) override
     {
@@ -252,6 +253,7 @@ private Q_SLOTS:
     void RejectsAdvertisementsFromDifferentModels();
     void AcceptsKnownModelAfterUnknownAdvertisement();
     void TracksLidAcrossShortGaps();
+    void SwitchesToStandbyOnlyWhenBothStatesAreKnown();
     void TracksLidWhilePodsAreOut();
     void EarDetectionTrackerSurvivesStateLoss();
     void TraceReplayPausesOnceAndResumesOnce();
@@ -875,6 +877,18 @@ void AirPodsDomainTests::AcceptsKnownModelAfterUnknownAdvertisement()
         manager.OnAdvReceived(Advertisement{MakeAdvertisementData(0x2222, -46, Side::Right)});
     QVERIFY(known.has_value());
     QCOMPARE(known->newState.model, Model::AirPods_Pro_2);
+}
+
+void AirPodsDomainTests::SwitchesToStandbyOnlyWhenBothStatesAreKnown()
+{
+    using Core::AirPods::Details::ShouldSwitchToStandby;
+
+    QVERIFY(ShouldSwitchToStandby(false, true));
+    QVERIFY(!ShouldSwitchToStandby(true, true));
+    QVERIFY(!ShouldSwitchToStandby(true, false));
+    QVERIFY(!ShouldSwitchToStandby(false, false));
+    QVERIFY(!ShouldSwitchToStandby(std::nullopt, true));
+    QVERIFY(!ShouldSwitchToStandby(false, std::nullopt));
 }
 
 void AirPodsDomainTests::TracksLidAcrossShortGaps()

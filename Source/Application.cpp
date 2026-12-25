@@ -247,7 +247,20 @@ void ApdApplication::ConnectAirPodsManager()
         manager, &Core::AirPods::Manager::BoundDeviceUnavailable, this,
         [] {
             auto settings = Core::Settings::ModifiableAccess();
-            settings->device_address = 0;
+            // Fall back to the second pair, if there is one.
+            settings->device_address = settings->standby_device_address;
+            settings->standby_device_address = 0;
+        },
+        Qt::QueuedConnection);
+    connect(
+        manager, &Core::AirPods::Manager::StandbyDeviceTakeoverRequested, this,
+        [](quint64 standbyAddress) {
+            auto settings = Core::Settings::ModifiableAccess();
+            // The request may be repeated before the first one is applied; swapping again would
+            // undo it.
+            if (standbyAddress != 0 && settings->standby_device_address == standbyAddress) {
+                std::swap(settings->device_address, settings->standby_device_address);
+            }
         },
         Qt::QueuedConnection);
     connect(
@@ -303,6 +316,9 @@ void ApdApplication::ConnectGuiComponents()
     connect(
         _trayIcon.get(), &Gui::TrayIcon::UserUpdateRequested, _mainWindow.get(),
         &Gui::MainWindow::AskUserUpdate);
+    connect(
+        _trayIcon.get(), &Gui::TrayIcon::BindStandbyDeviceRequested, _mainWindow.get(),
+        &Gui::MainWindow::BindStandbyDevice);
     connect(
         _trayIcon.get(), &Gui::TrayIcon::ToolTipChanged, _taskbarStatus.get(),
         &Gui::TaskbarStatus::SetToolTip);
@@ -453,6 +469,19 @@ void ApdApplication::OnDeviceAddressChanged(uint64_t address)
             manager->OnBoundDeviceAddressChanged(address);
         },
         Qt::QueuedConnection);
+    emit _trayIcon->OnBoundDevicesChangedSafely();
+}
+
+void ApdApplication::OnStandbyDeviceAddressChanged(uint64_t address)
+{
+    // Queued for the same reason as in `OnDeviceAddressChanged`.
+    QMetaObject::invokeMethod(
+        _airPodsManager.get(),
+        [manager = _airPodsManager.get(), address] {
+            manager->OnStandbyDeviceAddressChanged(address);
+        },
+        Qt::QueuedConnection);
+    emit _trayIcon->OnBoundDevicesChangedSafely();
 }
 
 void ApdApplication::OnTrayIconBatteryChanged(Core::Settings::TrayIconBatteryBehavior behavior)

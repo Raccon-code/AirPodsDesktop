@@ -50,6 +50,14 @@ TrayIcon::TrayIcon(
         this, &TrayIcon::OnTrayIconBatteryChangedSafely, this, &TrayIcon::OnTrayIconBatteryChanged);
     connect(
         this, &TrayIcon::OnLowAudioLatencyChangedSafely, this, &TrayIcon::OnLowAudioLatencyChanged);
+    // Always queued: the signal is raised while the settings mutex is held, and the slot reads the
+    // settings.
+    connect(
+        this, &TrayIcon::OnBoundDevicesChangedSafely, &_settingsWindow,
+        &SettingsWindow::RefreshBoundDevices, Qt::QueuedConnection);
+    connect(
+        &_settingsWindow, &SettingsWindow::BindStandbyDeviceRequested, this,
+        &TrayIcon::BindStandbyDeviceRequested);
 
     _actionNewVersion->setVisible(false);
     _actionLowAudioLatency->setCheckable(true);

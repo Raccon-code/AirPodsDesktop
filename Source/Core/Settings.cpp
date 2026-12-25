@@ -124,6 +124,16 @@ void OnApply_device_address(const Fields &newFields)
     });
 }
 
+void OnApply_standby_device_address(const Fields &newFields)
+{
+    LOG(Info, "OnApply_standby_device_address: {}",
+        LogSensitiveData(newFields.standby_device_address));
+
+    Impl::NotifyApplyObserver([&](ApplyObserver &observer) {
+        observer.OnStandbyDeviceAddressChanged(newFields.standby_device_address);
+    });
+}
+
 void OnApply_tray_icon_battery(const Fields &newFields)
 {
     LOG(Info, "OnApply_tray_icon_battery: {}", newFields.tray_icon_battery);

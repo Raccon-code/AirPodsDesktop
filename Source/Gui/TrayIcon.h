@@ -56,6 +56,8 @@ public:
 Q_SIGNALS:
     void OnTrayIconBatteryChangedSafely(Core::Settings::TrayIconBatteryBehavior value);
     void OnLowAudioLatencyChangedSafely(bool enabled);
+    void OnBoundDevicesChangedSafely();
+    void BindStandbyDeviceRequested();
     void ShowMainWindowRequested();
     void UserUpdateRequested(const Core::Update::ReleaseInfo &releaseInfo);
     void ToolTipChanged(const QString &text);

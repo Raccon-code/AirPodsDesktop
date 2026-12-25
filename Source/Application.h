@@ -113,6 +113,7 @@ private:
     void OnAutomaticEarDetectionChanged(bool enable) override;
     void OnRssiMinChanged(int16_t rssiMin) override;
     void OnDeviceAddressChanged(uint64_t address) override;
+    void OnStandbyDeviceAddressChanged(uint64_t address) override;
     void OnTrayIconBatteryChanged(Core::Settings::TrayIconBatteryBehavior behavior) override;
     void OnTrayQuickConnectEnabledChanged(bool enable) override;
     void OnAudioAutoConnectEnabledChanged(bool enable) override;

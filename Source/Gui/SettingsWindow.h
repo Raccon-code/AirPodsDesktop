@@ -50,6 +50,10 @@ public:
     int GetTabCurrentIndex() const;
     int GetTabLastVisibleIndex() const;
     void SetTabIndex(int index);
+    void RefreshBoundDevices();
+
+Q_SIGNALS:
+    void BindStandbyDeviceRequested();
 
 private:
     Ui::SettingsWindow _ui;
@@ -65,6 +69,7 @@ private:
     void UpdateQuickConnectDevices(const Fields &fields);
     void UpdateDescriptions();
     void UpdateStandardButtonTexts();
+    void UpdateBoundDevices(const Fields &fields);
     void UpdateAdvOverride();
 
     void showEvent(QShowEvent *event) override;
@@ -73,6 +78,7 @@ private:
     void On_cbLanguages_currentIndexChanged(int index);
     void On_cbAutoRun_toggled(bool checked);
     void On_pbUnbind_clicked();
+    void On_pbStandbyDevice_clicked();
 
     // Visual
     void On_cbAppearanceMode_currentIndexChanged(int index);

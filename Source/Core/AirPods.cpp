@@ -51,6 +51,13 @@ void Details::EarDetectionTracker::Reset()
     _lastBothInEar.reset();
 }
 
+bool Details::ShouldSwitchToStandby(
+    std::optional<bool> activeConnected, std::optional<bool> standbyConnected)
+{
+    return activeConnected.has_value() && standbyConnected.has_value() && !*activeConnected &&
+           *standbyConnected;
+}
+
 Manager::Manager(QObject *parent) : QObject{parent}
 {
     _stateMgr.SetOnDiscardState([this] {
@@ -76,6 +83,11 @@ Manager::~Manager()
     _deviceLookupThread.request_stop();
     if (_deviceLookupThread.joinable()) {
         _deviceLookupThread.join();
+    }
+
+    _standbyLookupThread.request_stop();
+    if (_standbyLookupThread.joinable()) {
+        _standbyLookupThread.join();
     }
 }
 
@@ -144,6 +156,7 @@ void Manager::OnBoundDeviceAddressChanged(uint64_t address)
 
     _requestedDeviceAddress = address;
     _boundDevice.reset();
+    _boundDeviceKnownConnected.reset();
     _boundModel = Model::Unknown;
     _deviceConnected = false;
     _stateMgr.Disconnect();
@@ -212,6 +225,7 @@ void Manager::OnBoundDeviceConnectionStateChanged(Bluetooth::DeviceState state)
     bool newDeviceConnected = state == Bluetooth::DeviceState::Connected;
     bool doDisconnect = oldDeviceConnected && !newDeviceConnected;
     _deviceConnected = newDeviceConnected;
+    _boundDeviceKnownConnected = newDeviceConnected;
     emit DeviceConnectionChanged(newDeviceConnected);
 
     QMetaObject::invokeMethod(
@@ -237,6 +251,83 @@ void Manager::OnBoundDeviceConnectionStateChanged(Bluetooth::DeviceState state)
 
     LOG(Info, "The device we bound is updated. current: {}, new: {}", oldDeviceConnected,
         newDeviceConnected);
+
+    RequestStandbySwitchIfNeeded();
+}
+
+void Manager::OnStandbyDeviceAddressChanged(uint64_t address)
+{
+    _standbyLookupThread.request_stop();
+    if (_standbyLookupThread.joinable()) {
+        _standbyLookupThread.join();
+    }
+
+    std::lock_guard<std::mutex> lock{_mutex};
+
+    _requestedStandbyAddress = address;
+    _standbyDevice.reset();
+    _standbyDeviceKnownConnected.reset();
+
+    if (address == 0) {
+        LOG(Info, "No standby device.");
+        return;
+    }
+
+    _standbyLookupThread = std::jthread{[this, address](std::stop_token stopToken) {
+        OS::Windows::Winrt::Initialize();
+        auto device = Bluetooth::DeviceManager::FindDevice(address);
+        if (stopToken.stop_requested()) {
+            return;
+        }
+
+        QMetaObject::invokeMethod(
+            this,
+            [this, address, device = std::move(device)]() mutable {
+                CompleteStandbyDeviceLookup(address, std::move(device));
+            },
+            Qt::QueuedConnection);
+    }};
+}
+
+void Manager::CompleteStandbyDeviceLookup(uint64_t address, std::optional<Bluetooth::Device> device)
+{
+    std::lock_guard<std::mutex> lock{_mutex};
+
+    if (address != _requestedStandbyAddress) {
+        LOG(Info, "Ignore a stale standby-device lookup result.");
+        return;
+    }
+
+    if (!device.has_value()) {
+        LOG(Warn, "The standby device address is not available.");
+        return;
+    }
+
+    _standbyDevice = std::move(device);
+    _standbyDevice->CbConnectionStatusChanged() += [this](auto &&...args) {
+        std::lock_guard<std::mutex> lock{_mutex};
+        OnStandbyDeviceConnectionStateChanged(std::forward<decltype(args)>(args)...);
+    };
+
+    OnStandbyDeviceConnectionStateChanged(_standbyDevice->GetConnectionState());
+}
+
+void Manager::OnStandbyDeviceConnectionStateChanged(Bluetooth::DeviceState state)
+{
+    _standbyDeviceKnownConnected = state == Bluetooth::DeviceState::Connected;
+    LOG(Info, "The standby device is updated. connected: {}", *_standbyDeviceKnownConnected);
+
+    RequestStandbySwitchIfNeeded();
+}
+
+void Manager::RequestStandbySwitchIfNeeded()
+{
+    if (!Details::ShouldSwitchToStandby(_boundDeviceKnownConnected, _standbyDeviceKnownConnected)) {
+        return;
+    }
+
+    LOG(Info, "The standby device is connected while the bound one is not. Request a takeover.");
+    emit StandbyDeviceTakeoverRequested(_requestedStandbyAddress);
 }
 
 void Manager::OnStateChanged(Details::StateManager::UpdateEvent updateEvent)

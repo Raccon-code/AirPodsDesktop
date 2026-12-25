@@ -448,9 +448,14 @@ void MainWindow::LayoutBatteryRows()
     }
 }
 
-void MainWindow::BindDevice()
+void MainWindow::BindStandbyDevice()
 {
-    LOG(Info, "BindDevice");
+    BindDevice(true);
+}
+
+void MainWindow::BindDevice(bool asStandby)
+{
+    LOG(Info, "BindDevice. asStandby: {}", asStandby);
 
     if (_deviceQueryRunning.exchange(true)) {
         LOG(Info, "Ignore duplicate device query while one is already running.");
@@ -461,7 +466,7 @@ void MainWindow::BindDevice()
         _deviceQueryThread.join();
     }
 
-    _deviceQueryThread = std::jthread{[this](std::stop_token stopToken) {
+    _deviceQueryThread = std::jthread{[this, asStandby](std::stop_token stopToken) {
         Core::OS::Windows::Winrt::Initialize();
         auto devices = Core::AirPods::GetDevices();
         if (stopToken.stop_requested()) {
@@ -470,16 +475,30 @@ void MainWindow::BindDevice()
 
         QMetaObject::invokeMethod(
             this,
-            [this, devices = std::move(devices)]() mutable {
+            [this, asStandby, devices = std::move(devices)]() mutable {
                 _deviceQueryRunning = false;
-                ShowDeviceSelector(std::move(devices));
+                ShowDeviceSelector(std::move(devices), asStandby);
             },
             Qt::QueuedConnection);
     }};
 }
 
-void MainWindow::ShowDeviceSelector(std::vector<Core::Bluetooth::Device> devices)
+void MainWindow::ShowDeviceSelector(std::vector<Core::Bluetooth::Device> devices, bool asStandby)
 {
+    if (asStandby) {
+        const auto boundAddress = Core::Settings::GetCurrent().device_address;
+        std::erase_if(devices, [boundAddress](const auto &device) {
+            return device.GetAddress() == boundAddress;
+        });
+        if (devices.empty()) {
+            QMessageBox::warning(
+                this, Config::ProgramName,
+                tr("No other paired AirPods found.\n"
+                   "Pair the second one in Windows Bluetooth Settings first."));
+            return;
+        }
+    }
+
     if (devices.empty()) {
         QMessageBox::warning(
             this, Config::ProgramName,
@@ -490,7 +509,7 @@ void MainWindow::ShowDeviceSelector(std::vector<Core::Bluetooth::Device> devices
 
     int selectedIndex = 0;
 
-    if (devices.size() > 1) {
+    if (devices.size() > 1 || asStandby) {
         QStringList deviceNames;
         for (const auto &device : devices) {
             auto deviceName = device.GetName();
@@ -521,7 +540,19 @@ void MainWindow::ShowDeviceSelector(std::vector<Core::Bluetooth::Device> devices
     LOG(Info, "Selected device index: '{}', device name: '{}'. Bound to this device.",
         selectedIndex, selectedDevice.GetName());
 
-    Core::Settings::ModifiableAccess()->device_address = selectedDevice.GetAddress();
+    const auto address = selectedDevice.GetAddress();
+    auto settings = Core::Settings::ModifiableAccess();
+    // The bound device may have changed while the selector was open.
+    if (asStandby && settings->device_address != 0) {
+        if (settings->device_address != address) {
+            settings->standby_device_address = address;
+        }
+        return;
+    }
+    settings->device_address = address;
+    if (settings->standby_device_address == address) {
+        settings->standby_device_address = 0;
+    }
 }
 
 void MainWindow::SetHoldForOpenLid(bool hold)

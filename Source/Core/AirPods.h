@@ -224,6 +224,13 @@ public:
 private:
     std::optional<bool> _lastBothInEar;
 };
+
+// Decides whether the standby AirPods should take over from the active ones. An empty value means
+// that the device lookup has not finished yet. Nothing is decided until both are known, otherwise
+// two connected pairs could replace each other endlessly, depending on which lookup ends first.
+//
+bool ShouldSwitchToStandby(
+    std::optional<bool> activeConnected, std::optional<bool> standbyConnected);
 } // namespace Details
 
 class Manager : public QObject
@@ -240,6 +247,7 @@ public:
     void OnRssiMinChanged(int16_t rssiMin);
     void OnAutomaticEarDetectionChanged(bool enable);
     void OnBoundDeviceAddressChanged(uint64_t address);
+    void OnStandbyDeviceAddressChanged(uint64_t address);
 
 private:
     std::mutex _mutex;
@@ -255,12 +263,23 @@ private:
     uint64_t _requestedDeviceAddress{0};
     std::jthread _deviceLookupThread;
 
+    // The second remembered pair. Only its connection state is watched; everything else applies to
+    // the bound device.
+    std::optional<Bluetooth::Device> _standbyDevice;
+    std::optional<bool> _boundDeviceKnownConnected;
+    std::optional<bool> _standbyDeviceKnownConnected;
+    uint64_t _requestedStandbyAddress{0};
+    std::jthread _standbyLookupThread;
+
     // Declared last so that it is destroyed first: its destructor stops the watcher and waits
     // for in-flight callbacks, which reach `_stateMgr` and `_mutex` above.
     Bluetooth::AdvertisementWatcher _adWatcher;
 
     void CompleteBoundDeviceLookup(uint64_t address, std::optional<Bluetooth::Device> device);
     void OnBoundDeviceConnectionStateChanged(Bluetooth::DeviceState state);
+    void CompleteStandbyDeviceLookup(uint64_t address, std::optional<Bluetooth::Device> device);
+    void OnStandbyDeviceConnectionStateChanged(Bluetooth::DeviceState state);
+    void RequestStandbySwitchIfNeeded();
     void OnStateChanged(Details::StateManager::UpdateEvent updateEvent);
     void OnLidOpened(bool opened);
     void OnBothInEar(bool isBothInEar);
@@ -271,6 +290,7 @@ private:
 Q_SIGNALS:
     void StateUpdated(const Core::AirPods::State &newState);
     void BoundDeviceUnavailable();
+    void StandbyDeviceTakeoverRequested(quint64 standbyAddress);
     void Disconnected();
     void LidToggled(bool opened);
     void ScannerAvailabilityChanged(bool available);
